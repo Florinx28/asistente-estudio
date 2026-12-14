@@ -1,0 +1,16 @@
+# Secretos: la clave de la API NUNCA debe subirse a GitHub
+.streamlit/secrets.toml
+.env
+
+# Entorno virtual de Python (se recrea con requirements.txt)
+.venv/
+
+# Archivos temporales de Python
+__pycache__/
+*.pyc
+
+# Archivos del sistema y de editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
