@@ -31,19 +31,34 @@ st.set_page_config(page_title="Asistente de estudio", page_icon="📚")
 # Arranque
 # ---------------------------------------------------------------------------
 
-def cargar_clave() -> None:
+def cargar_secretos() -> None:
     """
-    Busca la clave de Gemini, por este orden:
-      1. En .streamlit/secrets.toml (el archivo de "secretos" de Streamlit),
-         que es lo cómodo en tu ordenador y lo que se usa al publicar la app.
-      2. En la variable de entorno GEMINI_API_KEY (la forma de antes).
-    Si no la encuentra, avisa y para la app.
+    Lee los secretos de .streamlit/secrets.toml (en tu ordenador) o de la
+    configuración de Streamlit Community Cloud (con la app publicada) y los
+    pone como variables de entorno, que es donde los buscan ia.py y almacen.py:
+      - GEMINI_API_KEY: la clave de Gemini. Obligatoria.
+      - DATABASE_URL: la conexión a Supabase. Opcional: sin ella, los datos
+        se guardan en este ordenador.
+    Si ya existen como variables de entorno, se respetan.
     """
-    if not os.environ.get("GEMINI_API_KEY"):
-        try:
-            os.environ["GEMINI_API_KEY"] = st.secrets["GEMINI_API_KEY"]
-        except Exception:
-            pass  # no hay archivo de secretos o no tiene la clave
+    try:
+        secretos = dict(st.secrets)
+    except FileNotFoundError:
+        secretos = {}  # no hay archivo de secretos: puede venir todo de variables de entorno
+    except Exception as error:
+        # El archivo existe pero tiene un error de formato. Mostramos solo el tipo
+        # de error y dónde está, nunca el contenido, porque contiene las claves.
+        st.error(
+            "El archivo `.streamlit/secrets.toml` tiene un error de formato y no "
+            f"se puede leer ({type(error).__name__}).\n\n"
+            "Revisa que cada secreto esté en su propia línea, con la forma "
+            "`NOMBRE = \"valor\"` y comillas rectas."
+        )
+        st.stop()
+
+    for nombre in ("GEMINI_API_KEY", "DATABASE_URL"):
+        if not os.environ.get(nombre) and secretos.get(nombre):
+            os.environ[nombre] = str(secretos[nombre])
     if not os.environ.get("GEMINI_API_KEY"):
         st.error(
             "No encuentro la clave de Gemini. Crea el archivo "
@@ -53,8 +68,17 @@ def cargar_clave() -> None:
         st.stop()
 
 
-cargar_clave()
-almacen.inicializar()
+cargar_secretos()
+
+try:
+    almacen.inicializar()
+except Exception as error:
+    st.error(
+        f"No he podido conectar con la base de datos: {error}\n\n"
+        "Si usas Supabase, revisa la línea DATABASE_URL de los secretos "
+        "(la contraseña y que sea la conexión del *Session pooler*)."
+    )
+    st.stop()
 
 
 # ---------------------------------------------------------------------------
@@ -237,6 +261,7 @@ def mostrar_cuestionario(
 
 with st.sidebar:
     st.header("📚 Mis asignaturas")
+    st.caption(almacen.descripcion())
 
     if aviso := st.session_state.pop("aviso", None):
         st.success(aviso)
@@ -276,12 +301,12 @@ with st.sidebar:
                     contenido = archivo.getvalue()
                     paginas = documentos.extraer_paginas_pdf(io.BytesIO(contenido))
                     nombre = nombre_documento.strip() or Path(archivo.name).stem
-                    contenido_pdf = contenido
+                    viene_de_pdf = True
                 elif texto_pegado.strip():
                     contenido = texto_pegado.strip().encode("utf-8")
                     paginas = [texto_pegado.strip()]
                     nombre = nombre_documento.strip() or "Texto pegado"
-                    contenido_pdf = None
+                    viene_de_pdf = False
                 else:
                     paginas = None
 
@@ -298,7 +323,7 @@ with st.sidebar:
                         nombre,
                         paginas,
                         documentos.huella(contenido),
-                        contenido_pdf,
+                        viene_de_pdf,
                     )
                     st.session_state["documento_id"] = documento_id
                     avisar_despues(

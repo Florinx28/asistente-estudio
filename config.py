@@ -34,8 +34,8 @@ MAX_CARACTERES = 100_000
 
 # --- Almacenamiento --------------------------------------------------------
 
-# Carpeta donde se guardan la base de datos y los PDFs subidos.
+# Si en los secretos está DATABASE_URL, los datos se guardan en Supabase.
+# Si no, en una base de datos local (SQLite), en esta carpeta.
 # Está en el .gitignore: son datos personales y no deben subirse a GitHub.
 CARPETA_DATOS = Path(__file__).parent / "datos"
 RUTA_BASE_DATOS = CARPETA_DATOS / "asistente.db"
-CARPETA_ARCHIVOS = CARPETA_DATOS / "archivos"

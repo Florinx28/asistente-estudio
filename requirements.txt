@@ -2,3 +2,4 @@ streamlit
 pypdf
 google-genai
 pydantic
+psycopg[binary]
