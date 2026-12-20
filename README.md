@@ -17,6 +17,25 @@ La hice para ayudar a mi pareja a estudiar su carrera, y como proyecto para apre
 - **Corrección automática** con nota, explicación de cada respuesta y la sección de donde sale.
 - **Cita verificada:** cada respuesta muestra el fragmento literal de los apuntes en que se basa, y la app **comprueba por su cuenta** que ese fragmento existe en el PDF y en qué página. Así se detectan citas inventadas por la IA.
 
+**🗂️ Organización y memoria**
+- Los apuntes se organizan por **asignaturas**.
+- Todo se guarda: documentos, resúmenes, exámenes generados y **cada intento** con su nota. Al volver a abrir un documento, su resumen aparece al instante, sin volver a llamar a la IA.
+- Cada examen muestra cuántas veces se ha hecho y la **mejor nota**, y tiene su historial de intentos.
+- Si se sube dos veces el mismo PDF, se detecta por su huella (hash SHA-256) y no se duplica.
+
+## Estructura del código
+
+| Archivo | Qué hace |
+|---|---|
+| `app.py` | La interfaz (Streamlit) |
+| `config.py` | Ajustes: modelos, reintentos, rutas |
+| `prompts.py` | Las instrucciones que se le dan a la IA |
+| `ia.py` | Las llamadas a Gemini, las respuestas estructuradas y los reintentos |
+| `documentos.py` | Leer PDFs y verificar citas |
+| `almacen.py` | Guardar y leer los datos (SQLite) |
+
+Todo el acceso a datos pasa por `almacen.py`, así que cambiar SQLite por una base de datos en la nube solo requiere cambiar ese archivo.
+
 ## Decisiones técnicas
 
 - **Respuestas estructuradas:** las preguntas se piden a Gemini en JSON siguiendo un esquema de Pydantic, para poder mostrarlas como examen y corregirlas.
@@ -27,7 +46,7 @@ La hice para ayudar a mi pareja a estudiar su carrera, y como proyecto para apre
 
 ## Tecnologías
 
-Python · Streamlit · Gemini API (`google-genai`) · Pydantic · pypdf
+Python · Streamlit · Gemini API (`google-genai`) · Pydantic · pypdf · SQLite
 
 ## Cómo ejecutarla
 
@@ -50,8 +69,11 @@ Python · Streamlit · Gemini API (`google-genai`) · Pydantic · pypdf
    ```
    En Windows también puedes hacer doble clic en `iniciar.bat`.
 
+Los datos se guardan en la carpeta `datos/` (base de datos y PDFs), que también está en el `.gitignore`.
+
 ## Próximos pasos
 
+- Publicarla en internet (Streamlit Community Cloud) con los datos en Supabase.
 - Evaluación objetiva: comparar modelos e instrucciones midiendo tiempo, cobertura de secciones y porcentaje de citas verificadas.
 - Fichas de repaso y esquemas.
 - Varios documentos a la vez (RAG).

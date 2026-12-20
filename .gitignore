@@ -2,6 +2,9 @@
 .streamlit/secrets.toml
 .env
 
+# Datos de la app (base de datos y PDFs subidos): son personales
+datos/
+
 # Entorno virtual de Python (se recrea con requirements.txt)
 .venv/
 
