@@ -96,3 +96,59 @@ TIPOS_DE_PREGUNTA = {
     "Verdadero/Falso": "todas de verdadero/falso",
     "Tipo test": "todas tipo test con 4 opciones",
 }
+
+# Para sacar el "índice" de unos apuntes: sirve para clasificar las preguntas
+# de los exámenes reales en temas fijos y poder contarlas.
+INSTRUCCIONES_TEMARIO = """\
+Vas a recibir unos apuntes universitarios entre las etiquetas <apuntes> y
+</apuntes>. Haz una lista con sus temas principales, en el orden en que
+aparecen, para usarla como índice.
+
+- Entre 4 y 30 temas, según lo largo y variado que sea el documento.
+- Si el documento tiene secciones con título, usa esas secciones (con su
+  número si lo tienen, por ejemplo "3.4 Búsqueda no informada").
+- No hagas temas demasiado generales (como "Introducción a la asignatura")
+  ni demasiado pequeños (como un único concepto).
+- En "descripcion", una frase con los conceptos que entran en el tema, para
+  poder reconocer después a qué tema pertenece una pregunta de examen.
+- Escribe en español, salvo los títulos, que se copian como estén.
+"""
+
+# Para leer un examen real (PDF o fotos) y sacar sus preguntas ordenadas.
+INSTRUCCIONES_EXAMEN = """\
+Vas a recibir un examen universitario (un PDF o fotos de sus páginas) y el
+temario de la asignatura entre las etiquetas <temario> y </temario>, con un
+número de id delante de cada tema.
+
+Tu tarea es extraer TODAS las preguntas del examen, en orden:
+- "numero": el número de la pregunta tal como aparece ("1", "2.b"...).
+- "tipo": "test" si hay que elegir entre varias opciones, "verdadero_falso"
+  si hay que decir si una afirmación es verdadera o falsa, y "desarrollo" si
+  hay que escribir la respuesta (definir, explicar, calcular, comparar...).
+- "enunciado": el texto completo de la pregunta, copiado fielmente. Si una
+  pregunta tiene apartados (a, b, c...) que se responden por separado, cada
+  apartado es una pregunta distinta.
+- "opciones": en las de tipo test, las opciones sin la letra delante; en las
+  de verdadero/falso, ["Verdadero", "Falso"]; en las de desarrollo, [].
+- "tema_id": el id del tema del temario al que pertenece la pregunta. Si no
+  encaja claramente en ninguno, pon -1. No inventes ids.
+
+Ignora las instrucciones generales del examen (duración, puntuación,
+"responde en la hoja"...), los datos personales y las respuestas que haya
+escritas a mano: solo queremos las preguntas.
+Para fórmulas usa la notación $...$.
+"""
+
+# Para volver a asignar un tema a preguntas de exámenes ya guardadas, sin tener
+# que leer otra vez los exámenes (por ejemplo, tras añadir apuntes nuevos).
+INSTRUCCIONES_CLASIFICAR = """\
+Vas a recibir el temario de una asignatura entre las etiquetas <temario> y
+</temario>, con un número de id delante de cada tema, y una lista de
+preguntas de examen entre <preguntas> y </preguntas>, cada una con su id.
+
+Para CADA pregunta, di a qué tema del temario pertenece:
+- "id": el id de la pregunta, copiado tal cual.
+- "tema_id": el id del tema que mejor encaja. Si no encaja claramente en
+  ninguno, pon -1. No inventes ids.
+Devuelve una clasificación por cada pregunta de la lista, sin saltarte ninguna.
+"""

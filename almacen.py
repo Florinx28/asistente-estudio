@@ -80,6 +80,30 @@ CREATE TABLE IF NOT EXISTS intentos (
     total            INTEGER NOT NULL,
     creado           TEXT NOT NULL
 );
+
+-- Los temas de cada documento de apuntes (su "índice"), detectados por la IA.
+-- Sirven para clasificar las preguntas de los exámenes reales.
+CREATE TABLE IF NOT EXISTS temas (
+    id            {ID},
+    documento_id  BIGINT NOT NULL REFERENCES documentos(id) ON DELETE CASCADE,
+    orden         INTEGER NOT NULL,
+    titulo        TEXT NOT NULL,
+    descripcion   TEXT NOT NULL DEFAULT ''
+);
+
+-- Las preguntas extraídas de cada examen real subido (un documento de tipo 'examen').
+-- "ON DELETE SET NULL": si se borran los apuntes de un tema, la pregunta se
+-- conserva, pero se queda sin tema.
+CREATE TABLE IF NOT EXISTS preguntas_examen (
+    id         {ID},
+    examen_id  BIGINT NOT NULL REFERENCES documentos(id) ON DELETE CASCADE,
+    orden      INTEGER NOT NULL,
+    numero     TEXT NOT NULL DEFAULT '',  -- como aparece en el examen: "3", "2.b"...
+    tipo       TEXT NOT NULL,             -- 'test', 'verdadero_falso' o 'desarrollo'
+    enunciado  TEXT NOT NULL,
+    opciones   TEXT NOT NULL,             -- lista de opciones, en JSON (vacía si es de desarrollo)
+    tema_id    BIGINT REFERENCES temas(id) ON DELETE SET NULL
+);
 """
 
 # Solo en Supabase: activar la "seguridad a nivel de fila" (RLS) en cada tabla.
@@ -88,7 +112,10 @@ CREATE TABLE IF NOT EXISTS intentos (
 # conexión directa a la base de datos con tu contraseña, que no se ve afectada.
 SEGURIDAD_SUPABASE = "".join(
     f"ALTER TABLE {tabla} ENABLE ROW LEVEL SECURITY;\n"
-    for tabla in ["asignaturas", "documentos", "resumenes", "cuestionarios", "intentos"]
+    for tabla in [
+        "asignaturas", "documentos", "resumenes", "cuestionarios", "intentos",
+        "temas", "preguntas_examen",
+    ]
 )
 
 
@@ -250,6 +277,15 @@ def guardar_documento(
     return documento_id, True
 
 
+def buscar_documento(asignatura_id: int, huella: str) -> int | None:
+    """Id del documento de la asignatura con esa huella, o None si no se ha subido."""
+    filas = _ejecutar(
+        "SELECT id FROM documentos WHERE asignatura_id = ? AND huella = ?",
+        (asignatura_id, huella),
+    )
+    return filas[0]["id"] if filas else None
+
+
 def listar_documentos(asignatura_id: int, tipo: str | None = None) -> list[dict]:
     """Documentos de una asignatura (sin su texto, que puede ser largo)."""
     sql = "SELECT id, nombre, tipo, subido FROM documentos WHERE asignatura_id = ?"
@@ -380,3 +416,156 @@ def listar_intentos(cuestionario_id: int) -> list[dict]:
     for fila in filas:
         fila["respuestas"] = json.loads(fila["respuestas"])
     return filas
+
+
+# ---------------------------------------------------------------------------
+# Temario (los temas de los apuntes)
+# ---------------------------------------------------------------------------
+
+def guardar_temas(documento_id: int, temas: list[dict]) -> None:
+    """Guarda los temas de un documento de apuntes, sustituyendo los que tuviera."""
+    _ejecutar("DELETE FROM temas WHERE documento_id = ?", (documento_id,))
+    for orden, tema in enumerate(temas):
+        _insertar(
+            "INSERT INTO temas (documento_id, orden, titulo, descripcion) VALUES (?, ?, ?, ?)",
+            (documento_id, orden, tema["titulo"], tema.get("descripcion", "")),
+        )
+
+
+def listar_temas(asignatura_id: int) -> list[dict]:
+    """Todos los temas de los apuntes de una asignatura, con el nombre de su documento."""
+    return _ejecutar(
+        """
+        SELECT t.id, t.titulo, t.descripcion, t.orden,
+               d.id AS documento_id, d.nombre AS documento
+        FROM temas t
+        JOIN documentos d ON d.id = t.documento_id
+        WHERE d.asignatura_id = ? AND d.tipo = 'apuntes'
+        ORDER BY d.subido, d.id, t.orden
+        """,
+        (asignatura_id,),
+    )
+
+
+def apuntes_sin_temario(asignatura_id: int) -> list[dict]:
+    """Documentos de apuntes de la asignatura a los que aún no se les ha sacado el temario."""
+    return _ejecutar(
+        """
+        SELECT d.id, d.nombre
+        FROM documentos d
+        WHERE d.asignatura_id = ? AND d.tipo = 'apuntes'
+          AND NOT EXISTS (SELECT 1 FROM temas t WHERE t.documento_id = d.id)
+        ORDER BY d.id
+        """,
+        (asignatura_id,),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Preguntas de los exámenes reales
+# ---------------------------------------------------------------------------
+
+def guardar_preguntas_examen(examen_id: int, preguntas: list[dict]) -> None:
+    """Guarda las preguntas extraídas de un examen, sustituyendo las que tuviera."""
+    _ejecutar("DELETE FROM preguntas_examen WHERE examen_id = ?", (examen_id,))
+    for orden, p in enumerate(preguntas):
+        _insertar(
+            "INSERT INTO preguntas_examen "
+            "(examen_id, orden, numero, tipo, enunciado, opciones, tema_id) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (
+                examen_id,
+                orden,
+                p.get("numero", ""),
+                p["tipo"],
+                p["enunciado"],
+                json.dumps(p.get("opciones", []), ensure_ascii=False),
+                p.get("tema_id"),
+            ),
+        )
+
+
+def listar_preguntas_examen(examen_id: int) -> list[dict]:
+    """Preguntas de un examen, con el título de su tema (o None si no tiene)."""
+    filas = _ejecutar(
+        """
+        SELECT p.*, t.titulo AS tema
+        FROM preguntas_examen p
+        LEFT JOIN temas t ON t.id = p.tema_id
+        WHERE p.examen_id = ?
+        ORDER BY p.orden
+        """,
+        (examen_id,),
+    )
+    for fila in filas:
+        fila["opciones"] = json.loads(fila["opciones"])
+    return filas
+
+
+def listar_preguntas_asignatura(asignatura_id: int) -> list[dict]:
+    """Todas las preguntas de los exámenes reales de una asignatura (para reclasificarlas)."""
+    filas = _ejecutar(
+        """
+        SELECT p.id, p.numero, p.enunciado, p.opciones, p.tema_id, e.nombre AS examen
+        FROM preguntas_examen p
+        JOIN documentos e ON e.id = p.examen_id
+        WHERE e.asignatura_id = ?
+        ORDER BY e.id, p.orden
+        """,
+        (asignatura_id,),
+    )
+    for fila in filas:
+        fila["opciones"] = json.loads(fila["opciones"])
+    return filas
+
+
+def cambiar_temas_preguntas(temas_por_pregunta: dict[int, int | None]) -> None:
+    """Cambia el tema de varias preguntas de examen: {id_pregunta: id_tema o None}."""
+    for pregunta_id, tema_id in temas_por_pregunta.items():
+        _ejecutar(
+            "UPDATE preguntas_examen SET tema_id = ? WHERE id = ?", (tema_id, pregunta_id)
+        )
+
+
+def estadisticas_temas(asignatura_id: int) -> list[dict]:
+    """
+    Para cada tema de la asignatura: cuántas preguntas de exámenes reales hay
+    sobre él y en cuántos exámenes distintos ha salido. Ordenado de más a
+    menos preguntado. Este recuento lo hace la base de datos, no la IA, así
+    que es exacto.
+    """
+    return _ejecutar(
+        """
+        SELECT t.id, t.titulo, d.nombre AS documento,
+               COUNT(p.id)                 AS preguntas,
+               COUNT(DISTINCT p.examen_id) AS examenes
+        FROM temas t
+        JOIN documentos d ON d.id = t.documento_id
+        LEFT JOIN preguntas_examen p ON p.tema_id = t.id
+        WHERE d.asignatura_id = ? AND d.tipo = 'apuntes'
+        GROUP BY t.id, t.titulo, d.nombre, d.id, t.orden
+        ORDER BY COUNT(p.id) DESC, d.id, t.orden
+        """,
+        (asignatura_id,),
+    )
+
+
+def resumen_examenes(asignatura_id: int) -> dict:
+    """Totales de los exámenes reales de una asignatura: exámenes, preguntas, sin tema y por tipo."""
+    filas = _ejecutar(
+        """
+        SELECT p.tipo, COUNT(*) AS cantidad,
+               SUM(CASE WHEN p.tema_id IS NULL THEN 1 ELSE 0 END) AS sin_tema
+        FROM preguntas_examen p
+        JOIN documentos e ON e.id = p.examen_id
+        WHERE e.asignatura_id = ?
+        GROUP BY p.tipo
+        """,
+        (asignatura_id,),
+    )
+    return {
+        "examenes": len(listar_documentos(asignatura_id, tipo="examen")),
+        "preguntas": sum(f["cantidad"] for f in filas),
+        "sin_tema": sum(f["sin_tema"] or 0 for f in filas),
+        "por_tipo": {f["tipo"]: f["cantidad"] for f in filas},
+    }
