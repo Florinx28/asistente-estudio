@@ -35,9 +35,12 @@ La hice para ayudar a mi pareja a estudiar su carrera, y como proyecto para apre
 | Archivo | Qué hace |
 |---|---|
 | `app.py` | Arranque, asignaturas y navegación |
+| `navegacion.py` | Las páginas del menú de arriba |
+| `pagina_inicio.py` | Resumen de la asignatura y accesos directos |
 | `pagina_apuntes.py` | Resúmenes y exámenes generados a partir de los apuntes |
 | `pagina_examenes.py` | Exámenes reales y temas más preguntados |
 | `ui_comun.py` | Piezas de interfaz compartidas |
+| `.streamlit/config.toml` | Colores, letra y esquinas de la interfaz |
 | `config.py` | Ajustes: modelos, reintentos, rutas |
 | `prompts.py` | Las instrucciones que se le dan a la IA |
 | `ia.py` | Las llamadas a Gemini, las respuestas estructuradas y los reintentos |

@@ -1,4 +1,4 @@
-streamlit
+streamlit>=1.50  # el menú de arriba y las filas horizontales necesitan una versión reciente
 pypdf
 google-genai
 pydantic

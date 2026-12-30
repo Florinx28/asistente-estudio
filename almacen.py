@@ -418,6 +418,25 @@ def listar_intentos(cuestionario_id: int) -> list[dict]:
     return filas
 
 
+def ultimos_intentos(asignatura_id: int, cuantos: int = 5) -> list[dict]:
+    """
+    Los últimos exámenes hechos en una asignatura (de cualquier documento),
+    del más reciente al más antiguo, con su nota y de qué apuntes eran.
+    """
+    return _ejecutar(
+        """
+        SELECT i.aciertos, i.total, i.creado, c.tipo, d.nombre AS documento
+        FROM intentos i
+        JOIN cuestionarios c ON c.id = i.cuestionario_id
+        JOIN documentos d ON d.id = c.documento_id
+        WHERE d.asignatura_id = ?
+        ORDER BY i.id DESC
+        LIMIT ?
+        """,
+        (asignatura_id, cuantos),
+    )
+
+
 # ---------------------------------------------------------------------------
 # Temario (los temas de los apuntes)
 # ---------------------------------------------------------------------------

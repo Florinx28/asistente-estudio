@@ -40,11 +40,12 @@ def ejecutar_con_avisos(llamada, zona_aviso, al_reintentar=None, fecha_limite=No
         zona_aviso.empty()
 
 
-def elegir(etiqueta: str, elementos: list[dict], clave_sesion: str, texto, donde=st):
+def elegir(etiqueta: str, elementos: list[dict], clave_sesion: str, texto, donde=st, ancho="stretch"):
     """
     Muestra un desplegable para elegir un elemento de la lista y recuerda la
     elección en la memoria de la sesión (por ejemplo, la asignatura elegida).
-    "texto" es una función que dice cómo mostrar cada elemento.
+    "texto" es una función que dice cómo mostrar cada elemento, y "ancho" el
+    ancho del desplegable ("stretch" para ocupar todo el sitio, o píxeles).
     Devuelve el id elegido.
     """
     ids = [e["id"] for e in elementos]
@@ -52,7 +53,7 @@ def elegir(etiqueta: str, elementos: list[dict], clave_sesion: str, texto, donde
     actual = st.session_state.get(clave_sesion)
     indice = ids.index(actual) if actual in ids else 0
     elegido = donde.selectbox(
-        etiqueta, ids, index=indice, format_func=lambda i: texto(por_id[i])
+        etiqueta, ids, index=indice, format_func=lambda i: texto(por_id[i]), width=ancho
     )
     st.session_state[clave_sesion] = elegido
     return elegido

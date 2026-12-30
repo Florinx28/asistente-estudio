@@ -3,6 +3,8 @@ Asistente de estudio: punto de entrada de la app.
 
 El código está repartido en varios archivos:
   - app.py              → arranque, asignaturas y navegación (este archivo)
+  - navegacion.py       → las páginas del menú de arriba
+  - pagina_inicio.py    → el resumen de la asignatura y los accesos directos
   - pagina_apuntes.py   → resúmenes y exámenes generados a partir de los apuntes
   - pagina_examenes.py  → exámenes reales y temas más preguntados
   - ui_comun.py         → piezas de interfaz que usan varias páginas
@@ -20,11 +22,10 @@ import os
 import streamlit as st
 
 import almacen
-import pagina_apuntes
-import pagina_examenes
+import navegacion
 from ui_comun import avisar_despues, elegir
 
-st.set_page_config(page_title="Asistente de estudio", page_icon="📚")
+st.set_page_config(page_title="Asistente de estudio", page_icon="📚", layout="wide")
 
 
 # ---------------------------------------------------------------------------
@@ -91,38 +92,40 @@ except Exception as error:
 
 
 # ---------------------------------------------------------------------------
-# Barra lateral: asignaturas y navegación
+# Asignaturas (arriba a la derecha) y menú de páginas (arriba)
 # ---------------------------------------------------------------------------
 
-PAGINAS = {"📄 Apuntes": "apuntes", "📝 Exámenes reales": "examenes"}
+def formulario_nueva_asignatura() -> None:
+    with st.form("nueva_asignatura", clear_on_submit=True):
+        nombre = st.text_input("Nombre de la asignatura", placeholder="Por ejemplo: Seguridad Vial")
+        if st.form_submit_button("Crear", type="primary") and nombre.strip():
+            st.session_state["asignatura_id"] = almacen.crear_asignatura(nombre)
+            avisar_despues(f"Asignatura «{nombre.strip()}» creada.")
+            st.rerun()
 
-with st.sidebar:
-    st.header("📚 Mis asignaturas")
-    st.caption(almacen.descripcion())
 
-    asignaturas = almacen.listar_asignaturas()
-
-    with st.expander("➕ Nueva asignatura", expanded=not asignaturas):
-        with st.form("nueva_asignatura", clear_on_submit=True):
-            nombre_asignatura = st.text_input("Nombre de la asignatura")
-            if st.form_submit_button("Crear") and nombre_asignatura.strip():
-                st.session_state["asignatura_id"] = almacen.crear_asignatura(nombre_asignatura)
-                avisar_despues(f"Asignatura «{nombre_asignatura.strip()}» creada.")
-                st.rerun()
-
-    if asignaturas:
-        asignatura_id = elegir(
-            "Asignatura", asignaturas, "asignatura_id", lambda a: a["nombre"]
-        )
-        pagina = PAGINAS[st.radio("Ver", list(PAGINAS), horizontal=True, key="pagina")]
-        st.divider()
+asignaturas = almacen.listar_asignaturas()
 
 if not asignaturas:
+    # Primera vez: todavía no hay nada, así que explicamos por dónde empezar
     st.title("📚 Asistente de estudio")
-    st.info("👈 Para empezar, crea una asignatura en la barra lateral.")
+    st.write(
+        "Sube tus apuntes y la app te hace resúmenes, exámenes de práctica y te "
+        "dice qué temas caen más en los exámenes reales."
+    )
+    st.subheader("Para empezar, crea tu primera asignatura")
+    formulario_nueva_asignatura()
     st.stop()
 
-nombre_asignatura = next(a["nombre"] for a in asignaturas if a["id"] == asignatura_id)
+# Una fila arriba a la derecha: elegir asignatura y crear una nueva
+with st.container(horizontal=True, horizontal_alignment="right", vertical_alignment="bottom"):
+    asignatura_id = elegir(
+        "Asignatura", asignaturas, "asignatura_id", lambda a: a["nombre"], ancho=300
+    )
+    with st.popover("Nueva asignatura", icon=":material/add:"):
+        formulario_nueva_asignatura()
+
+st.session_state["asignatura"] = next(a for a in asignaturas if a["id"] == asignatura_id)
 
 # El aviso de la última acción ("He reclasificado…", "Asignatura creada"…), en
 # la parte principal, que es donde se mira, y también como notificación.
@@ -130,7 +133,6 @@ if aviso := st.session_state.pop("aviso", None):
     st.success(aviso, icon="✅")
     st.toast(aviso.split("\n")[0], icon="✅")
 
-if pagina == "apuntes":
-    pagina_apuntes.mostrar(asignatura_id)
-else:
-    pagina_examenes.mostrar(asignatura_id, nombre_asignatura)
+# El menú de arriba. Cada página dibuja su contenido debajo de lo anterior.
+pagina = st.navigation(navegacion.PAGINAS, position="top")
+pagina.run()

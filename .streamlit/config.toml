@@ -1,0 +1,32 @@
+# Aspecto de la app: los colores, la letra y las esquinas del boceto de la
+# nueva interfaz. Streamlit lee este archivo al arrancar (también en
+# Streamlit Community Cloud), así que no hace falta tocar el código.
+# Este archivo NO tiene secretos: sí se sube a GitHub (a diferencia de secrets.toml).
+
+[theme]
+base = "light"
+
+# Verde azulado para botones, enlaces y lo seleccionado
+primaryColor = "#0F6E5C"
+linkColor = "#0F6E5C"
+
+# Fondo crema suave, cajas y campos en blanco
+backgroundColor = "#F6F6F2"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#1C1F23"
+borderColor = "#E3E4DF"
+showWidgetBorder = true
+
+# Letra: Inter para el texto y Space Grotesk para los títulos (de Google Fonts)
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap"
+headingFont = "Space Grotesk:https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&display=swap"
+headingFontWeights = 600
+
+# Esquinas redondeadas, como las tarjetas del boceto
+baseRadius = "0.75rem"
+
+# Menos espacio vacío encima del contenido
+paddingTop = "3rem"
+
+# Colores de los gráficos: el verde del tema primero
+chartCategoricalColors = ["#0F6E5C", "#B45309", "#5B6270", "#3B82F6"]
